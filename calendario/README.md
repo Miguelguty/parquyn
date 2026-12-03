@@ -99,11 +99,45 @@ el celular y el computador no comparten calendario. Para pasar datos de uno a ot
 
 ## APK de Android
 
-La página muestra **Descargar la app para Android (APK)** (pantalla de inicio y pie de la vista principal) **solo si existe**
-el archivo `calendario.apk` junto al `index.html` del sitio; si no existe, no se muestra nada. Para publicarlo, colócalo en
-`calendario/public/calendario.apk` (Vite lo copia a `dist/`) o súbelo a la carpeta publicada. **Este repositorio todavía
-no incluye ningún APK ni el proyecto de Android para generarlo.** Al abrirlo, Android pide permiso para instalar apps desde
-el navegador.
+La app de Android es esta misma web empaquetada con [Capacitor](https://capacitorjs.com) (proyecto en `android/`).
+**El APK se construye en GitHub**, no en tu computador: `.github/workflows/apk.yml` corre en cada cambio de `calendario/`
+en las ramas `ccr-f550b3df-dqncno` y `master` (o a mano desde la pestaña *Actions → APK de Android → Run workflow*).
+
+### Firma estable (para actualizar encima sin desinstalar)
+
+Android solo instala una versión **encima** de otra si las dos están firmadas con la **misma llave**. La llave no está en el
+repositorio: se guarda como 4 secretos en GitHub (*Settings → Secrets and variables → Actions → New repository secret*):
+
+| Secreto | Qué es |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | El archivo de la llave (`.jks`) en base64, en una sola línea |
+| `ANDROID_KEYSTORE_PASSWORD` | Contraseña del almacén |
+| `ANDROID_KEY_ALIAS` | Nombre de la llave (`calendario`) |
+| `ANDROID_KEY_PASSWORD` | Contraseña de la llave |
+
+Para crear una llave nueva: `keytool -genkeypair -v -keystore calendario.jks -storetype PKCS12 -alias calendario -keyalg RSA -keysize 2048 -validity 10000`
+y para el primer secreto, `base64 -w0 calendario.jks`. **Guarda el `.jks` y las contraseñas fuera del repositorio**: si se
+pierden, las versiones nuevas ya no se podrán instalar encima (habría que desinstalar, y se pierden los datos de la app).
+Sin los secretos el flujo genera un APK de **prueba** (firma de depuración) que queda solo como archivo del flujo y no se publica.
+
+### Dónde queda el APK
+
+- Firmado: en la release **`apk-latest`** (`https://github.com/Miguelguty/parquyn/releases/download/apk-latest/calendario.apk`).
+- `deploy-calendario.sh` lo baja y lo deja junto al sitio como `calendario.apk`; entonces la página muestra
+  **Descargar la app para Android (APK)**. Si el archivo no existe, la página no muestra ningún link.
+- Cada ejecución del flujo sube el código de versión (`github.run_number`); la versión es `1.0.<número>`.
+
+### Cómo se comporta dentro del APK
+
+- Los datos de la app son propios del APK: **no** son los del navegador. Para pasar datos, usa *Exportar a Excel* y *Cargar otro Excel*.
+- *Exportar a Excel* y *Descargar formato* abren el menú de compartir de Android (guardar en el teléfono, Drive, enviar…).
+- No se muestran los botones de instalar ni de descargar el APK, y no se registra el service worker.
+- La copia de seguridad automática de Android está desactivada para que los datos no salgan del teléfono.
+- **No está probado en un teléfono real**: el flujo verifica que el APK se compile, tenga la firma esperada y los metadatos correctos.
+
+### Construir en local (opcional)
+
+Con Android Studio o el SDK instalado: `npm run android:sync && cd android && ./gradlew assembleDebug`.
 
 ## Instalar como app (PWA)
 

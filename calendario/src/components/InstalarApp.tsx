@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { esIOS, estadoInstalacion, pedirInstalacion, suscribir } from '../lib/instalar'
+import { esNativo } from '../lib/nativo'
 
 /** Botón para instalar la app en el dispositivo. Con `compacto` solo aparece si el navegador permite
  *  instalar con un botón; sin `compacto`, si no puede, muestra los pasos a mano. */
 export function InstalarApp({ compacto }: { compacto?: boolean }) {
   const estado = useSyncExternalStore(suscribir, estadoInstalacion)
-  if (estado === 'instalada') return null
+  if (estado === 'instalada' || esNativo()) return null // dentro del APK ya está instalada
 
   if (estado === 'listo') {
     return (

@@ -11,7 +11,10 @@
 #       LEGACY_DIR=/ruta/de/legacy bash deploy-calendario.sh
 #     y queda en  <LEGACY_DIR>/calendario/index.html
 #
-# Variables opcionales: BRANCH, PORT, APP_DIR, REPO_URL, NODE_IMAGE, LEGACY_DIR.
+# Si ya existe un APK publicado (release "apk-latest" del repositorio, lo genera el flujo de GitHub), lo baja y lo deja
+# junto al sitio como calendario.apk: la página muestra entonces el link de descarga. Si no existe, no pasa nada.
+#
+# Variables opcionales: BRANCH, PORT, APP_DIR, REPO_URL, NODE_IMAGE, LEGACY_DIR, APK_URL.
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Miguelguty/parquyn.git}"
@@ -20,6 +23,7 @@ APP_DIR="${APP_DIR:-/opt/calendario}"
 PORT="${PORT:-8089}"
 LEGACY_DIR="${LEGACY_DIR:-}"
 NODE_IMAGE="${NODE_IMAGE:-node:22-slim}"
+APK_URL="${APK_URL:-https://github.com/Miguelguty/parquyn/releases/download/apk-latest/calendario.apk}"
 
 command -v docker >/dev/null || { echo "ERROR: docker no está instalado"; exit 1; }
 command -v git >/dev/null || { apt-get update -y && apt-get install -y git; }
@@ -52,6 +56,16 @@ echo ">> Construyendo el sitio..."
 docker run --rm -v "$APP_DIR/src/calendario:/app" -w /app "$NODE_IMAGE" sh -c "npm ci && npm run build"
 [ -f src/calendario/dist/index.html ] || { echo "ERROR: la construcción no generó dist/index.html"; exit 1; }
 
+# 2b) APK de Android: si está publicado, se copia junto al sitio (la página solo muestra el link si el archivo existe)
+rm -f src/calendario/dist/calendario.apk
+if command -v curl >/dev/null && curl -fsSL --retry 2 --max-time 180 -o src/calendario/dist/calendario.apk "$APK_URL" \
+   && [ "$(head -c 2 src/calendario/dist/calendario.apk)" = "PK" ]; then
+  echo ">> APK incluido ($(du -h src/calendario/dist/calendario.apk | cut -f1))"
+else
+  rm -f src/calendario/dist/calendario.apk
+  echo ">> Todavía no hay APK publicado: la página no mostrará el link de descarga"
+fi
+
 # 3) Publicar
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 if [ -n "$LEGACY_DIR" ]; then
@@ -59,6 +73,7 @@ if [ -n "$LEGACY_DIR" ]; then
   DEST="$LEGACY_DIR/calendario"
   mkdir -p "$DEST"
   rm -rf "$DEST/assets"   # solo los archivos con nombre cambiante de este sitio
+  rm -f "$DEST/calendario.apk"
   cp -r src/calendario/dist/. "$DEST/"
   echo
   echo "Listo. Copiado a: $DEST"

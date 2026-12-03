@@ -1,0 +1,127 @@
+# Construye el APK de Android de "Mi calendario" y lo publica.
+#
+# - Si existen los 4 secretos de firma (ver calendario/README.md), el APK sale FIRMADO con tu llave: Android lo deja
+#   instalar encima de la versión anterior, y se publica en la release "apk-latest" (de ahí lo toma deploy-calendario.sh).
+# - Si faltan, se genera un APK de PRUEBA (firma de depuración) que solo queda como archivo del flujo: no se publica,
+#   porque no se podría actualizar encima después.
+name: APK de Android
+
+on:
+  push:
+    branches: [ccr-f550b3df-dqncno, master]
+    paths:
+      - 'calendario/**'
+      - '.github/workflows/apk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # publicar el APK en una release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: calendario
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: calendario/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Construir la web
+        run: npm run build
+
+      - name: Copiar la web al proyecto de Android
+        run: npx cap sync android
+
+      - name: Preparar la llave de firma (si existe)
+        env:
+          LLAVE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$LLAVE_BASE64" ]; then
+            echo "$LLAVE_BASE64" | base64 -d > "$RUNNER_TEMP/llave.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/llave.jks" >> "$GITHUB_ENV"
+            echo "FIRMADO=si" >> "$GITHUB_ENV"
+          else
+            echo "FIRMADO=no" >> "$GITHUB_ENV"
+            echo "::warning::Faltan los secretos de firma: se genera un APK de PRUEBA que no sirve para actualizar encima."
+          fi
+
+      - name: Compilar el APK
+        working-directory: calendario/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "${FIRMADO:-no}" = "si" ]; then TAREA=assembleRelease; else TAREA=assembleDebug; fi
+          ./gradlew "$TAREA" --no-daemon \
+            -PversionCode="${{ github.run_number }}" \
+            -PversionName="1.0.${{ github.run_number }}"
+
+      - name: Verificar el APK
+        working-directory: calendario/android/app/build/outputs/apk
+        run: |
+          if [ "${FIRMADO:-no}" = "si" ]; then APK=release/app-release.apk; else APK=debug/app-debug.apk; fi
+          [ -f "$APK" ] || { echo "No se generó $APK"; ls -R . || true; exit 1; }
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "Herramientas de compilación: $BT"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package|application-label:|targetSdkVersion|sdkVersion|launchable-activity"
+          "$BT/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/firma.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/calendario.apk"
+          echo "APK=$GITHUB_WORKSPACE/calendario.apk" >> "$GITHUB_ENV"
+          {
+            echo "### APK de Android"
+            echo "- Versión: 1.0.${{ github.run_number }} (código ${{ github.run_number }})"
+            echo "- Firmado con tu llave: **${FIRMADO:-no}**"
+            echo "- Tamaño: $(du -h "$GITHUB_WORKSPACE/calendario.apk" | cut -f1)"
+            echo "- Huella de la firma (debe ser la MISMA en todas las versiones para poder actualizar encima):"
+            echo '```'
+            grep "SHA-256" "$RUNNER_TEMP/firma.txt" || true
+            echo '```'
+            if [ "${FIRMADO:-no}" != "si" ]; then
+              echo "> Es un APK de **prueba**: faltan los secretos de firma, no se publica."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el APK como archivo del flujo
+        uses: actions/upload-artifact@v4
+        with:
+          name: calendario-apk
+          path: ${{ env.APK }}
+          retention-days: 30
+
+      - name: Publicar el APK firmado
+        if: env.FIRMADO == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create apk-latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "APK de Android (última versión)" --notes "APK de Mi calendario."
+          fi
+          gh release upload apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit apk-latest --repo "$GITHUB_REPOSITORY" \
+            --notes "Versión 1.0.${{ github.run_number }} · commit ${GITHUB_SHA::7}"

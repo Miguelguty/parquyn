@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { RUTA_APK, apkDisponible } from '../lib/apk'
+import { esNativo } from '../lib/nativo'
 
 /** Link para descargar el APK de Android. Solo aparece si el archivo existe en el sitio. */
 export function DescargarApk() {
   const [hay, setHay] = useState(false)
   useEffect(() => {
+    if (esNativo()) return // dentro de la app no tiene sentido ofrecer el APK
     let vigente = true
     void apkDisponible().then((ok) => {
       if (vigente) setHay(ok)
