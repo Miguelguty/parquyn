@@ -97,6 +97,14 @@ Los datos que cargas se guardan en el navegador de **cada dispositivo** (localSt
 el celular y el computador no comparten calendario. Para pasar datos de uno a otro, usa **Exportar a Excel** y
 **Cargar otro Excel**.
 
+## APK de Android
+
+La página muestra **Descargar la app para Android (APK)** (pantalla de inicio y pie de la vista principal) **solo si existe**
+el archivo `calendario.apk` junto al `index.html` del sitio; si no existe, no se muestra nada. Para publicarlo, colócalo en
+`calendario/public/calendario.apk` (Vite lo copia a `dist/`) o súbelo a la carpeta publicada. **Este repositorio todavía
+no incluye ningún APK ni el proyecto de Android para generarlo.** Al abrirlo, Android pide permiso para instalar apps desde
+el navegador.
+
 ## Instalar como app (PWA)
 
 La página trae un botón **Instalar app en este dispositivo** (pantalla de inicio y barra de arriba) cuando el navegador lo
