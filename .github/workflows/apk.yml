@@ -94,6 +94,21 @@ jobs:
           echo "Herramientas de compilación: $BT"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package|application-label:|targetSdkVersion|sdkVersion|launchable-activity"
           "$BT/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/firma.txt"
+          echo "--- Contenido del APK (debe llevar la web empaquetada):"
+          unzip -l "$APK" > "$RUNNER_TEMP/contenido.txt"
+          for f in assets/public/index.html assets/capacitor.config.json AndroidManifest.xml resources.arsc classes.dex; do
+            grep -q " $f\$" "$RUNNER_TEMP/contenido.txt" || { echo "FALTA dentro del APK: $f"; exit 1; }
+            echo "  ok  $f"
+          done
+          grep -E " assets/public/(assets/[^ ]+|manifest.webmanifest|sw.js|favicon.svg)$" "$RUNNER_TEMP/contenido.txt" | awk '{print "  ok  " $4 " (" $1 " bytes)"}'
+          if grep -q "\.apk$" "$RUNNER_TEMP/contenido.txt"; then echo "El APK lleva otro .apk dentro"; exit 1; fi
+          echo "--- Permisos que pide la app (solo debería ser INTERNET):"
+          "$BT/aapt2" dump permissions "$APK" | tee "$RUNNER_TEMP/permisos.txt"
+          if grep "^uses-permission" "$RUNNER_TEMP/permisos.txt" | grep -v "android.permission.INTERNET" | grep -vq "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
+            echo "Pide permisos que no se esperaban"; exit 1
+          fi
+          echo "--- Configuración de Capacitor dentro del APK:"
+          unzip -p "$APK" assets/capacitor.config.json
           cp "$APK" "$GITHUB_WORKSPACE/calendario.apk"
           echo "APK=$GITHUB_WORKSPACE/calendario.apk" >> "$GITHUB_ENV"
           {
