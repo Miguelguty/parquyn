@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { AgendaView } from './components/AgendaView'
 import { Aviso, type AvisoDatos } from './components/Aviso'
 import { FormActividad } from './components/FormActividad'
+import { InstalarApp } from './components/InstalarApp'
 import { MesView } from './components/MesView'
 import { PendientesPanel } from './components/PendientesPanel'
 import { aplicarCambios, asignarFecha, crearActividad, ordenar, quitarFecha, type Actividad, type Cambios, type Pendiente } from './lib/actividades'
@@ -367,6 +368,7 @@ export default function App() {
           <p>
             <button type="button" onClick={() => void bajarFormato()}>Descargar el formato de Excel</button>
           </p>
+          {!ABRIR_CON_EJEMPLO && <InstalarApp />}
           <p className="muted">
             Tu archivo se lee en este mismo dispositivo y no se envía a ningún servidor. Las fechas escritas como
             texto se leen con el día primero (3/12/2026 es 3 de diciembre).
@@ -408,6 +410,7 @@ export default function App() {
             Exportar a Excel
           </button>
           <button type="button" onClick={() => void bajarFormato()}>Descargar formato</button>
+          {!ABRIR_CON_EJEMPLO && <InstalarApp compacto />}
           {datos.esEjemplo ? (
             <button type="button" onClick={borrar}>Salir del ejemplo</button>
           ) : confirmandoBorrar ? (

@@ -234,3 +234,7 @@ summary { display: flex; align-items: center; min-height: 44px; }
   /* Un teléfono dentro de una frase: se agranda el área tocable sin mover el texto. */
   .actividad-cuerpo a { display: inline-block; padding: 14px 6px; margin: -14px -6px; }
 }
+
+.instalar { margin: 8px 0; }
+.instalar ul { margin: 4px 0; padding-left: 20px; }
+.instalar li { margin: 4px 0; }

@@ -99,6 +99,9 @@ el celular y el computador no comparten calendario. Para pasar datos de uno a ot
 
 ## Instalar como app (PWA)
 
+La página trae un botón **Instalar app en este dispositivo** (pantalla de inicio y barra de arriba) cuando el navegador lo
+permite, y si no, los pasos a mano. No aparece dentro de la versión de claude.ai ni cuando la app ya está instalada.
+
 La app es instalable y, después de abrirla una vez con conexión, abre también sin conexión (service worker en
 `public/sw.js`, manifiesto en `public/manifest.webmanifest`). Requiere abrirla por **HTTPS** (o `localhost`).
 
