@@ -101,7 +101,8 @@ jobs:
             echo "  ok  $f"
           done
           grep -E " assets/public/(assets/[^ ]+|manifest.webmanifest|sw.js|favicon.svg)$" "$RUNNER_TEMP/contenido.txt" | awk '{print "  ok  " $4 " (" $1 " bytes)"}'
-          if grep -q "\.apk$" "$RUNNER_TEMP/contenido.txt"; then echo "El APK lleva otro .apk dentro"; exit 1; fi
+          # Solo las entradas del listado (la primera línea, "Archive: ...apk", es el nombre del propio archivo).
+          if grep -v "^Archive:" "$RUNNER_TEMP/contenido.txt" | grep -q "\.apk$"; then echo "El APK lleva otro .apk dentro"; exit 1; fi
           echo "--- Permisos que pide la app (solo debería ser INTERNET):"
           "$BT/aapt2" dump permissions "$APK" | tee "$RUNNER_TEMP/permisos.txt"
           if grep "^uses-permission" "$RUNNER_TEMP/permisos.txt" | grep -v "android.permission.INTERNET" | grep -vq "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
