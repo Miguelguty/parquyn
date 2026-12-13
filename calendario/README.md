@@ -97,6 +97,28 @@ Los datos que cargas se guardan en el navegador de **cada dispositivo** (localSt
 el celular y el computador no comparten calendario. Para pasar datos de uno a otro, usa **Exportar a Excel** y
 **Cargar otro Excel**.
 
+## Publicar desde tu PC con Tailscale Funnel
+
+Sirve la versión construida (`dist`) desde tu computador y la publica por HTTPS con [Tailscale Funnel](https://tailscale.com/kb/1223/funnel).
+Funnel la deja accesible desde **toda internet**: la app no tiene login, pero lo que cargas queda solo en cada navegador.
+
+```powershell
+cd "E:\codigos\Calendario actividades"
+npm run build
+npm run preview          # terminal A: sirve dist en http://127.0.0.1:4173 (solo esta máquina)
+```
+
+En **otra** terminal: `tailscale funnel --bg 4173` y `tailscale funnel status` (muestra la dirección pública).
+Para dejar de publicar: `tailscale funnel reset` (borra TODA la configuración serve/funnel de esa máquina).
+
+- `npm run preview` ya está configurado en `vite.config.ts`: acepta nombres `*.ts.net`, rechaza otros (403), solo escucha en
+  `127.0.0.1` y manda `Cache-Control: no-cache` para que tras reconstruir no se vea la versión vieja.
+- **No publiques `npm run dev`** (servidor de desarrollo): no está hecho para exponerse a internet.
+- El PC debe estar encendido, despierto y con Tailscale activo; cada cambio de código requiere `npm run build` otra vez.
+- Cada dirección web tiene sus propios datos guardados: si cambias de dirección, exporta a Excel y carga el archivo en la nueva.
+- Un nombre `<máquina>.<red>.ts.net` pertenece a **una sola** máquina. Para reutilizar el de otra (p. ej. `parquyn`) hay que
+  renombrar primero a la que lo tiene, lo que cambia la dirección de lo que ella sirva.
+
 ## APK de Android
 
 La app de Android es esta misma web empaquetada con [Capacitor](https://capacitorjs.com) (proyecto en `android/`).
