@@ -84,7 +84,13 @@ bash /tmp/parquyn-calendario/calendario/deploy-calendario.sh
 - **Si ya tienes una carpeta `legacy` servida por la web**, copia ahí el sitio:
   `LEGACY_DIR=/ruta/de/legacy bash deploy-calendario.sh` deja `.../legacy/calendario/index.html` y no toca las demás
   carpetas (solo reemplaza `calendario/assets`).
-- Es re-ejecutable: para actualizar, vuelve a correr el mismo comando (hace `git pull`, reconstruye y publica).
+- Es re-ejecutable: para actualizar, vuelve a correr el mismo comando (hace `git pull`, reconstruye y publica). Si el código
+  no cambió desde la última construcción **no reconstruye** (`FORZAR=1` obliga a hacerlo), y si ya hay otro despliegue en curso
+  no hace nada. Se puede actualizar a sí mismo con `git pull` mientras corre.
+- **Actualización automática (cada hora)**, como root y después de haberlo corrido una vez a mano:
+  `echo '17 * * * * root /opt/calendario/src/calendario/deploy-calendario.sh >> /var/log/calendario-deploy.log 2>&1' > /etc/cron.d/calendario`
+  (si usas `LEGACY_DIR` u otro `PORT`, agrega al principio de ese archivo una línea `LEGACY_DIR=/ruta` o `PORT=8090`).
+  Así el servidor sigue solo a git y también baja el APK cuando se publica. El registro queda en `/var/log/calendario-deploy.log`.
 - Variables opcionales: `BRANCH`, `PORT`, `APP_DIR` (por defecto `/opt/calendario`), `REPO_URL`, `NODE_IMAGE`, `LEGACY_DIR`.
 
 ### A mano
